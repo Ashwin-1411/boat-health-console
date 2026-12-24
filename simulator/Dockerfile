@@ -4,9 +4,10 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /srv
 
-# No third-party packages yet. When httpx and the control server are added,
-# add a pinned requirements.txt and install it here.
-COPY main.py .
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY main.py model.py sender.py ./
 
 # Run as a non-root user
 RUN useradd --system --no-create-home sim
