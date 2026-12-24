@@ -30,6 +30,9 @@ services:
       DEVICE_KEY: ${DEVICE_KEY:-dev-device-key}
       RETENTION_HOURS: ${RETENTION_HOURS:-24}
       SIMULATOR_URL: http://simulator:9000
+    volumes:
+      # Sample batches for tools/send_sample.py
+      - ./samples:/srv/samples:ro
     depends_on:
       db:
         condition: service_healthy

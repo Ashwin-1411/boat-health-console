@@ -1,0 +1,19 @@
+{
+  "description": "Six readings that were recorded 20 to 25 seconds ago and are only arriving now, as after a link drop. Expected: accepted and stored (they are real data), but they must never make a sensor look live.",
+  "anchor": "2026-01-01T12:00:00Z",
+  "expect": {"status": 200, "received": 6, "stored": 6},
+  "readings": [
+    {"sensor": "gps", "recorded_at": "2026-01-01T11:59:35Z", "seq": 1,
+     "values": {"lat": 13.0500100, "lon": 80.2800100, "speed_mps": 1.5, "heading_deg": 91.0}},
+    {"sensor": "gps", "recorded_at": "2026-01-01T11:59:36Z", "seq": 2,
+     "values": {"lat": 13.0500200, "lon": 80.2800200, "speed_mps": 1.5, "heading_deg": 91.5}},
+    {"sensor": "battery", "recorded_at": "2026-01-01T11:59:35Z", "seq": 1,
+     "values": {"soc_pct": 87.4, "voltage": 12.371}},
+    {"sensor": "imu", "recorded_at": "2026-01-01T11:59:35.000Z", "seq": 1,
+     "values": {"ax": 0.011, "ay": -0.030, "az": 1.001, "gx": 0.4, "gy": -0.1, "gz": 0.2}},
+    {"sensor": "imu", "recorded_at": "2026-01-01T11:59:35.050Z", "seq": 2,
+     "values": {"ax": 0.013, "ay": -0.028, "az": 1.002, "gx": 0.5, "gy": -0.2, "gz": 0.1}},
+    {"sensor": "imu", "recorded_at": "2026-01-01T11:59:35.100Z", "seq": 3,
+     "values": {"ax": 0.009, "ay": -0.031, "az": 1.004, "gx": 0.6, "gy": -0.2, "gz": 0.0}}
+  ]
+}

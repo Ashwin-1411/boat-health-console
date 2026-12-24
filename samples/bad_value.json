@@ -1,0 +1,11 @@
+{
+  "description": "The second reading has latitude 95, which is impossible. Expected: the whole batch is refused with 422 naming index 1 and values.lat. The good first reading is not stored either.",
+  "anchor": "2026-01-01T12:00:00Z",
+  "expect": {"status": 422, "code": "validation_error", "index": 1, "field": "values.lat"},
+  "readings": [
+    {"sensor": "gps", "recorded_at": "2026-01-01T11:59:58Z", "seq": 1,
+     "values": {"lat": 13.0500000, "lon": 80.2800000, "speed_mps": 1.5, "heading_deg": 90.0}},
+    {"sensor": "gps", "recorded_at": "2026-01-01T11:59:59Z", "seq": 2,
+     "values": {"lat": 95.0, "lon": 80.2800000, "speed_mps": 1.5, "heading_deg": 90.0}}
+  ]
+}

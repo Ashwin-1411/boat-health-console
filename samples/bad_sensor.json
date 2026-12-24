@@ -1,0 +1,9 @@
+{
+  "description": "A reading from a sensor that does not exist. Expected: refused with 422 naming index 0 and sensor.",
+  "anchor": "2026-01-01T12:00:00Z",
+  "expect": {"status": 422, "code": "validation_error", "index": 0, "field": "sensor"},
+  "readings": [
+    {"sensor": "radar", "recorded_at": "2026-01-01T11:59:59Z", "seq": 1,
+     "values": {"range_m": 120.5}}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "description": "One reading from each sensor, just now. Expected: accepted and stored.",
+  "anchor": "2026-01-01T12:00:00Z",
+  "expect": {"status": 200, "received": 3, "stored": 3},
+  "readings": [
+    {"sensor": "gps", "recorded_at": "2026-01-01T11:59:59.500Z", "seq": 1,
+     "values": {"lat": 13.0500000, "lon": 80.2800000, "speed_mps": 1.5, "heading_deg": 90.0}},
+    {"sensor": "battery", "recorded_at": "2026-01-01T11:59:59.500Z", "seq": 1,
+     "values": {"soc_pct": 87.3, "voltage": 12.37}},
+    {"sensor": "imu", "recorded_at": "2026-01-01T11:59:59.500Z", "seq": 1,
+     "values": {"ax": 0.012, "ay": -0.034, "az": 1.003, "gx": 0.5, "gy": -0.2, "gz": 0.1}}
+  ]
+}

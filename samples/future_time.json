@@ -1,0 +1,9 @@
+{
+  "description": "A reading stamped 60 seconds in the future. Expected: refused with 422 naming index 0 and recorded_at (the limit is 5 seconds).",
+  "anchor": "2026-01-01T12:00:00Z",
+  "expect": {"status": 422, "code": "validation_error", "index": 0, "field": "recorded_at"},
+  "readings": [
+    {"sensor": "battery", "recorded_at": "2026-01-01T12:01:00Z", "seq": 1,
+     "values": {"soc_pct": 87.3, "voltage": 12.37}}
+  ]
+}
