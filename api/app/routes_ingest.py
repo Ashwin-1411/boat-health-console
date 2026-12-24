@@ -1,27 +1,16 @@
 """POST /ingest: the boat sends batches of readings here."""
 
-import asyncio
 import hmac
 import json
 import time
 from datetime import datetime, timezone
 
-import asyncpg
 from fastapi import APIRouter, Header, Request
 
 from . import config, db, ingest
 from .errors import ApiError
 
 router = APIRouter()
-
-# Errors that mean "the database is not reachable", not "the data is wrong".
-_DB_DOWN = (
-    asyncpg.PostgresConnectionError,
-    asyncpg.InterfaceError,
-    OSError,
-    asyncio.TimeoutError,
-)
-
 
 def _check_device_key(sent: str | None) -> None:
     ok = sent is not None and hmac.compare_digest(
@@ -57,7 +46,7 @@ async def post_ingest(request: Request, x_device_key: str | None = Header(defaul
     try:
         pool = await db.get_pool()
         new_keys = await ingest.store(pool, readings, received_at)
-    except _DB_DOWN:
+    except db.DB_DOWN:
         # 503 tells the simulator to keep its queue and try again
         raise ApiError(503, "database_unavailable", "The database is not available. Keep the readings and retry.")
 

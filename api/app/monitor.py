@@ -17,6 +17,17 @@ log = logging.getLogger("monitor")
 
 CHECK_EVERY_S = 0.25
 
+# What each field is measured in, for the sensor cards
+UNITS = {
+    "gps": {"lat": "deg", "lon": "deg", "speed_mps": "m/s", "heading_deg": "deg"},
+    "battery": {"soc_pct": "%", "voltage": "V"},
+    "imu": {"ax": "g", "ay": "g", "az": "g", "gx": "deg/s", "gy": "deg/s", "gz": "deg/s"},
+}
+
+
+def _round(value):
+    return None if value is None else round(value, 3)
+
 
 class Monitor:
     def __init__(self, store=None):
@@ -50,6 +61,32 @@ class Monitor:
                 log.info("%-7s %s -> %s: %s", sensor, self._last_state.get(sensor, "-"), verdict.state, verdict.reason)
                 self._last_state[sensor] = verdict.state
         return self.verdicts
+
+    def sensor_snapshot(self, now_mono: float, now_wall: datetime) -> list:
+        """One dict per sensor, worked out for this exact moment. Used by GET /sensors."""
+        out = []
+        for sensor, track in self.tracks.items():
+            verdict = health.evaluate(track, now_mono, now_wall, self.started_mono)
+            limits = health.LIMITS[sensor]
+            out.append({
+                "id": sensor,
+                "state": verdict.state,
+                "reason": verdict.reason,
+                "values": track.newest_values,
+                "units": UNITS[sensor],
+                "recorded_at": track.newest_recorded.isoformat() if track.newest_recorded else None,
+                "received_at": track.received_at.isoformat() if track.received_at else None,
+                "age_s": _round(verdict.age_s),
+                "unchanged_for_s": _round(verdict.unchanged_for_s),
+                "limits": {
+                    "silent_s": limits.silent_s,
+                    "behind_s": health.BEHIND_S,
+                    "frozen_s": limits.frozen_s,
+                    "silent_why": limits.silent_why,
+                    "frozen_why": limits.frozen_why,
+                },
+            })
+        return out
 
     async def sync_alerts(self, now_mono: float, now_wall: datetime) -> None:
         """Open and resolve alerts so they match the current states. Raises if the store fails."""

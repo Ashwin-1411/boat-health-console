@@ -4,6 +4,16 @@ import asyncpg
 
 from . import config
 
+import asyncio
+
+# Errors that mean "the database is not reachable", as opposed to "the data is wrong".
+DB_DOWN = (
+    asyncpg.PostgresConnectionError,
+    asyncpg.InterfaceError,
+    OSError,
+    asyncio.TimeoutError,
+)
+
 _pool: asyncpg.Pool | None = None
 
 

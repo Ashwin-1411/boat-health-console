@@ -28,6 +28,21 @@ def test_a_batch_in_odd_order_still_ends_with_the_newest_value():
     assert monitor.tracks["gps"].newest_values["lat"] == 14.0
 
 
+def test_sensor_snapshot_has_what_the_page_needs():
+    monitor = Monitor()
+    monitor.started_mono = 0.0
+    monitor.on_readings([reading("gps", 1000, GPS)], wall(1050), 1.05)
+    by_id = {s["id"]: s for s in monitor.sensor_snapshot(1.5, wall(1500))}
+    gps = by_id["gps"]
+    assert gps["state"] == LIVE and gps["values"] == GPS
+    assert gps["age_s"] == 0.5 and gps["unchanged_for_s"] == 0.0
+    assert gps["recorded_at"] == wall(1000).isoformat() and gps["received_at"] == wall(1050).isoformat()
+    assert gps["limits"]["silent_s"] == 3.0 and gps["limits"]["frozen_s"] == 5.0 and gps["limits"]["behind_s"] == 2.0
+    assert gps["units"]["speed_mps"] == "m/s"
+    # a sensor that never reported has no values, and says so
+    assert by_id["imu"]["state"] == NO_DATA and by_id["imu"]["values"] is None and by_id["imu"]["age_s"] is None
+
+
 def test_state_follows_the_clock_that_is_passed_in():
     monitor = Monitor()
     monitor.started_mono = 0.0

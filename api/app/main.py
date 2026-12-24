@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from . import db, routes_ingest, routes_simulator
+from . import db, routes_alerts, routes_ingest, routes_sensors, routes_simulator
 from .errors import install_error_handlers
 from .monitor import Monitor
 
@@ -29,6 +29,8 @@ app = FastAPI(title="Boat health console", lifespan=lifespan)
 install_error_handlers(app)
 app.include_router(routes_ingest.router)
 app.include_router(routes_simulator.router)
+app.include_router(routes_sensors.router)
+app.include_router(routes_alerts.router)
 
 
 @app.get("/health")
