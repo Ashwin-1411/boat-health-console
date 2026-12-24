@@ -1,0 +1,22 @@
+# Local configuration and secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Web
+node_modules/
+web/dist/
+
+# Generated output
+results.json
+*.log
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
