@@ -128,8 +128,8 @@ def validate_batch(body, now: datetime):
     return ([], problems) if problems else (readings, [])
 
 
-async def store(pool, readings, received_at: datetime) -> int:
-    """Insert the readings. Returns how many were new.
+async def store(pool, readings, received_at: datetime) -> set:
+    """Insert the readings. Returns the (sensor, recorded_at) of the ones that were new.
 
     ON CONFLICT DO NOTHING makes a retried batch safe: the same
     (sensor, recorded_at) is never stored twice.
@@ -145,9 +145,9 @@ async def store(pool, readings, received_at: datetime) -> int:
         FROM unnest($1::text[], $2::timestamptz[], $3::bigint[], $4::text[])
              AS t(sensor, recorded_at, seq, vals)
         ON CONFLICT (sensor_id, recorded_at) DO NOTHING
-        RETURNING 1
+        RETURNING sensor_id, recorded_at
         """,
         sensors, times, seqs, values, received_at,
         timeout=5,
     )
-    return len(rows)
+    return {(row["sensor_id"], row["recorded_at"]) for row in rows}

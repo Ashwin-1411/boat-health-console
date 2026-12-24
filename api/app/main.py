@@ -1,5 +1,7 @@
 """Boat health console API."""
 
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -7,11 +9,19 @@ from fastapi.responses import JSONResponse
 
 from . import db, routes_ingest, routes_simulator
 from .errors import install_error_handlers
+from .monitor import Monitor
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s.%(msecs)03d %(name)s %(message)s", datefmt="%H:%M:%S")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    monitor = Monitor()
+    app.state.monitor = monitor
+    check_loop = asyncio.create_task(monitor.run())
     yield
+    check_loop.cancel()
+    await asyncio.gather(check_loop, return_exceptions=True)
     await db.close_pool()
 
 
