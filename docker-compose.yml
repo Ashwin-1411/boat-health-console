@@ -1,0 +1,71 @@
+# Development defaults live here, so `docker compose up` works with no .env file.
+# .env.example lists the same values. Start order:
+#   db (healthy) -> api (healthy) -> simulator and web
+
+services:
+  db:
+    image: postgres:16.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-boat}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-boat_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-boat}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      # Schema and seed run once, when the data volume is first created
+      - ./api/sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    # No ports: the database is only reachable from the compose network
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-boat}:${POSTGRES_PASSWORD:-boat_dev_password}@db:5432/${POSTGRES_DB:-boat}
+      DEVICE_KEY: ${DEVICE_KEY:-dev-device-key}
+      RETENTION_HOURS: ${RETENTION_HOURS:-24}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  simulator:
+    build: ./simulator
+    restart: unless-stopped
+    environment:
+      SIM_SEED: ${SIM_SEED:-42}
+      DEVICE_KEY: ${DEVICE_KEY:-dev-device-key}
+      API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    # No ports: only the internal network can reach the fault control server
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  dbdata:
