@@ -29,6 +29,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-boat}:${POSTGRES_PASSWORD:-boat_dev_password}@db:5432/${POSTGRES_DB:-boat}
       DEVICE_KEY: ${DEVICE_KEY:-dev-device-key}
       RETENTION_HOURS: ${RETENTION_HOURS:-24}
+      SIMULATOR_URL: http://simulator:9000
     depends_on:
       db:
         condition: service_healthy
