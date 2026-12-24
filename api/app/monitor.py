@@ -1,7 +1,8 @@
 """The live state of the boat: one SensorTrack per sensor, checked every 250 ms.
 
-This is the thin, impure shell around health.py. It reads the clocks and
-passes the time in; all the rules are in health.py.
+This is the thin, impure shell around health.py and alerts.py. It reads
+the clocks and passes the time in, and it writes alerts through a store.
+All the rules are in health.py and alerts.py.
 """
 
 import asyncio
@@ -9,7 +10,8 @@ import logging
 import time
 from datetime import datetime, timezone
 
-from . import health
+from . import alerts, health
+from .alert_store import PgAlertStore
 
 log = logging.getLogger("monitor")
 
@@ -17,28 +19,30 @@ CHECK_EVERY_S = 0.25
 
 
 class Monitor:
-    def __init__(self):
+    def __init__(self, store=None):
+        self.store = store or PgAlertStore()
         self.started_mono = time.monotonic()
         self.tracks = {sensor: health.SensorTrack(sensor) for sensor in health.SENSORS}
         self.verdicts = {}      # sensor -> latest Verdict
+        self.alerts = alerts.AlertTracker()
+        self.burst = alerts.BurstDetector()
         self._last_state = {}   # sensor -> state at the previous check, to log changes
+        self._loaded = False    # have the open alerts been read from the database yet?
+        self._burst_written = None  # the burst details last saved, to save only on change
+        self._store_failing = False
 
     def on_readings(self, readings, received_at: datetime, received_mono: float) -> None:
         """Called by /ingest with the readings that were newly stored.
 
         readings: (sensor, recorded_at, seq, values). Oldest first, so a batch
-        sent in a odd order still builds the state in time order.
+        sent in an odd order still builds the state in time order.
         """
         for sensor, recorded_at, _seq, values in sorted(readings, key=lambda r: r[1]):
             self.tracks[sensor].observe(recorded_at, values, received_at, received_mono)
+            self.burst.observe(recorded_at, received_at, received_mono)
 
-    def check(self, now_mono: float | None = None, now_wall: datetime | None = None) -> dict:
-        """Work out the state of every sensor. The clocks are read here and nowhere else."""
-        if now_mono is None:
-            now_mono = time.monotonic()
-        if now_wall is None:
-            now_wall = datetime.now(timezone.utc)
-
+    def check(self, now_mono: float, now_wall: datetime) -> dict:
+        """Work out the state of every sensor."""
         for sensor, track in self.tracks.items():
             verdict = health.evaluate(track, now_mono, now_wall, self.started_mono)
             self.verdicts[sensor] = verdict
@@ -47,12 +51,70 @@ class Monitor:
                 self._last_state[sensor] = verdict.state
         return self.verdicts
 
+    async def sync_alerts(self, now_mono: float, now_wall: datetime) -> None:
+        """Open and resolve alerts so they match the current states. Raises if the store fails."""
+        if not self._loaded:
+            self.alerts.load(await self.store.load_open())  # after a restart, pick up open alerts
+            self._loaded = True
+            if self.alerts.open:
+                log.info("reloaded %d open alert(s) from the database", len(self.alerts.open))
+
+        active, hold = alerts.conditions_from_states({s: v.state for s, v in self.verdicts.items()})
+        if self.burst.update(now_mono):
+            active.add(alerts.STALE_BURST)
+        changes = self.alerts.step(now_mono, active, hold)
+
+        for key in changes.opened:
+            alert_id = await self.store.open(key, now_wall, self._details_for(key))
+            self.alerts.confirm_opened(key, alert_id)
+            if key == alerts.STALE_BURST:
+                self._burst_written = self.burst.details()
+            log.info("ALERT OPENED   %s %s (id %s)", key[0], key[1] or "boat", alert_id)
+
+        for key in changes.resolved:
+            final = self.burst.details() if key == alerts.STALE_BURST else None
+            await self.store.resolve(self.alerts.open[key], now_wall, final)
+            self.alerts.confirm_resolved(key)
+            log.info("ALERT RESOLVED %s %s", key[0], key[1] or "boat")
+
+        # While a burst is open, keep its count and time span up to date
+        if alerts.STALE_BURST in self.alerts.open and self.burst.details() != self._burst_written:
+            await self.store.update_details(self.alerts.open[alerts.STALE_BURST], self.burst.details())
+            self._burst_written = self.burst.details()
+
+    def _details_for(self, key) -> dict:
+        kind, sensor = key
+        if kind == "stale_burst":
+            return self.burst.details()
+        details = {"reason": self.verdicts[sensor].reason}
+        if kind == "frozen":
+            details["value"] = self.tracks[sensor].newest_values
+        return details
+
+    async def step(self, now_mono: float | None = None, now_wall: datetime | None = None) -> None:
+        """One 250 ms cycle. The clocks are read here and nowhere else."""
+        if now_mono is None:
+            now_mono = time.monotonic()
+        if now_wall is None:
+            now_wall = datetime.now(timezone.utc)
+        self.check(now_mono, now_wall)
+        try:
+            await self.sync_alerts(now_mono, now_wall)
+            if self._store_failing:
+                self._store_failing = False
+                log.info("alert database is back")
+        except Exception as exc:
+            # Health checking carries on. The change is asked for again at the next cycle.
+            if not self._store_failing:
+                self._store_failing = True
+                log.warning("cannot write alerts, will retry: %s", type(exc).__name__)
+
     async def run(self) -> None:
         """The check loop: every 250 ms, on a fixed schedule so it does not drift."""
         next_at = time.monotonic()
         while True:
             try:
-                self.check()
+                await self.step()
             except Exception:
                 log.exception("health check failed")
             next_at += CHECK_EVERY_S

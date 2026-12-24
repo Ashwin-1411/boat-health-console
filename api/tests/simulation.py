@@ -50,6 +50,35 @@ def normal_readings(minutes: float):
     return out
 
 
+def fifo_readings(seconds: int, drop_from_ms: int | None = None, drop_to_ms: int | None = None):
+    """Replay the real model through the real sender rules.
+
+    One queue, oldest first. Every 100 ms the sender sends up to 20 readings
+    (arriving 20 ms later). While the link is down (drop_from_ms to drop_to_ms)
+    nothing is sent and the queue grows. Returns (received_ms, recorded_ms, sensor, values).
+    """
+    from collections import deque
+
+    produced = []
+    for base in range(seconds * 20):
+        produced.append((base * 50, "imu", model.values(SEED, "imu", base)))
+        if base % 20 == 0:
+            produced.append((base * 50, "gps", model.values(SEED, "gps", base // 20)))
+            produced.append((base * 50, "battery", model.values(SEED, "battery", base // 20)))
+
+    out, queue, i = [], deque(), 0
+    for tick_ms in range(100, seconds * 1000 + 30_000, 100):
+        while i < len(produced) and produced[i][0] < tick_ms:
+            queue.append(produced[i])
+            i += 1
+        link_down = drop_from_ms is not None and drop_from_ms <= tick_ms < drop_to_ms
+        if not link_down:
+            for _ in range(min(20, len(queue))):
+                recorded_ms, sensor, values = queue.popleft()
+                out.append((tick_ms + 20, recorded_ms, sensor, values))
+    return out
+
+
 def run_normal(minutes: float, check_every_ms: int = 250):
     """Replay normal data and check health every 250 ms, like the real loop.
 
