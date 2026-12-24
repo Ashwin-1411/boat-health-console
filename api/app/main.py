@@ -1,11 +1,12 @@
-"""Boat health console API. Phase 1: only GET /health."""
+"""Boat health console API."""
 
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from . import db
+from . import db, routes_ingest
+from .errors import install_error_handlers
 
 
 @asynccontextmanager
@@ -15,6 +16,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Boat health console", lifespan=lifespan)
+install_error_handlers(app)
+app.include_router(routes_ingest.router)
 
 
 @app.get("/health")
