@@ -47,6 +47,18 @@ def test_1_battery_that_changes_every_30s_is_never_frozen():
         assert verdict(track, second * 1000 + 100).state == LIVE
 
 
+def test_1_frozen_span_is_measured_in_recorded_time_up_to_the_newest_reading():
+    # gps value unchanged from 0 s to 4 s (recorded). At 5.5 s the newest reading is 1.5 s
+    # old: not behind, not silent. The span is 4 s, below the 5 s limit, so LIVE.
+    # (Measuring up to "now" would wrongly give 5.5 s and FROZEN.)
+    track = SensorTrack("gps")
+    for second in range(0, 5):
+        feed(track, second * 1000, {"lat": 13.05, "lon": 80.28, "speed_mps": 1.5, "heading_deg": 90.0})
+    state = verdict(track, 5_500)
+    assert state.state == LIVE
+    assert state.unchanged_for_s == pytest.approx(4.0)
+
+
 # --- Test 2: imu ---------------------------------------------------------
 
 def test_2_steady_imu_becomes_frozen_after_1s():
