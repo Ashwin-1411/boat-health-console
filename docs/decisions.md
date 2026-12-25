@@ -175,3 +175,8 @@ Cost: its resolved_at is when the database answered, not when the condition ende
 **1 MB body cap in the API itself, not only in nginx.** Port 8000 is published too. Cost: a client mid-upload may see a connection reset instead of the 413 text.
 
 **Known gaps are listed in the README under "What still fails", not fixed.**
+
+## Retention
+
+**Delete by `received_at`, one statement, every 10 minutes.**
+A late burst has an old `recorded_at` but was only just received; going by `recorded_at` would delete it at once. Cost: after a long link drop, readings can be kept slightly longer than 24 h of sensor time. A database error is logged and the next run tries again, so a short outage costs one missed clean-up.

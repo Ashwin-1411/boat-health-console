@@ -69,7 +69,6 @@ Web tests (15) run inside the web image build. Simulator tests (34): `pytest` in
 ## What was cut
 
 - The Playwright test. The page was checked by hand in a real browser (each fault, both roles, API stopped), not by a test in the repo.
-- The retention job. Readings are never deleted, so the database grows. `RETENTION_HOURS` is read from the settings but nothing uses it yet.
 
 ## What still fails
 
