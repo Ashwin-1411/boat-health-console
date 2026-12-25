@@ -8,10 +8,11 @@ import { Cover } from "./components/Cover.tsx";
 import { Login } from "./components/Login.tsx";
 import { SensorCard } from "./components/SensorCard.tsx";
 import { elapsedMs, isDisconnected } from "./lib/time.ts";
-import { outcomeOfFailure } from "./lib/session.ts";
+import { outcomeOfFailure, sameUser } from "./lib/session.ts";
 import { useLive, useNow } from "./useLive.ts";
 
 const RETRY_MS = 2000;       // while the server cannot say who we are
+const RECHECK_MS = 5000;     // is the cookie still the same user? (another tab may have changed it)
 
 export function App() {
   const [user, setUser] = useState<User | null | "checking" | "unreachable">("checking");
@@ -34,12 +35,26 @@ export function App() {
     return <p className="center" role="status">The server cannot say who you are right now. Retrying… You are not signed out.</p>;
   }
   if (user === null) return <Login onLoggedIn={setUser} />;
-  return <Console user={user} onLoggedOut={() => setUser(null)} />;
+  return <Console user={user} onUser={setUser} onLoggedOut={() => setUser(null)} />;
 }
 
-function Console({ user, onLoggedOut }: { user: User; onLoggedOut: () => void }) {
+function Console({ user, onUser, onLoggedOut }: { user: User; onUser: (u: User) => void; onLoggedOut: () => void }) {
   const { received, link, attempt } = useLive(true, onLoggedOut);
   const now = useNow(100);
+
+  // Two tabs share one cookie. If another tab signs in as someone else, this screen must follow,
+  // or it would show operator buttons that the server (correctly) refuses.
+  useEffect(() => {
+    const id = window.setInterval(async () => {
+      try {
+        const server = await call<User>("GET", "/auth/me");
+        if (!sameUser(user, server)) onUser(server);
+      } catch (e) {
+        if (e instanceof ApiFailure && outcomeOfFailure(e.status) === "logged-out") onLoggedOut();
+      }
+    }, RECHECK_MS);
+    return () => window.clearInterval(id);
+  }, [user, onUser, onLoggedOut]);
 
   // How long since the last snapshot, on this machine's clocks only.
   const elapsed = received ? elapsedMs(received.perf, received.wall, now.perf, now.wall) : 0;
