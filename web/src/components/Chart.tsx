@@ -4,7 +4,7 @@ import { build, type Point } from "../lib/chart.ts";
 import { elapsedMs, formatAge } from "../lib/time.ts";
 
 const WINDOW_S = 60;
-const W = 600, H = 110;
+const W = 600, H = 120;
 const REFRESH_MS = 1000;
 const STALE_CHART_MS = 3000;   // if the chart has not refreshed for this long, say so
 
@@ -59,18 +59,18 @@ export function Chart({ sensor, now, connected }: {
   return (
     <figure className={`chart ${old ? "chart-old" : ""}`}>
       <figcaption>{spec.label}, last {WINDOW_S} s</figcaption>
-      <svg viewBox={`0 0 ${W + 44} ${H + 22}`} role="img"
+      <svg viewBox={`0 0 ${W + 70} ${H + 32}`} role="img"
            aria-label={`${spec.label} over the last ${WINDOW_S} seconds. Gaps in the line are gaps in the data.`}>
-        <g transform="translate(40 4)">
+        <g transform="translate(64 6)">
           <rect width={W} height={H} className="plot" />
           {[0, 30, 60].map((sec) => (
             <g key={sec}>
               <line x1={x(sec)} x2={x(sec)} y1={0} y2={H} className="grid" />
-              <text x={x(sec)} y={H + 14} textAnchor="middle" className="tick">{sec === 0 ? "now" : `−${sec} s`}</text>
+              <text x={x(sec)} y={H + 24} textAnchor={sec === 0 ? "end" : sec === 60 ? "start" : "middle"} className="tick">{sec === 0 ? "now" : `−${sec} s`}</text>
             </g>
           ))}
-          <text x={-4} y={10} textAnchor="end" className="tick">{built.yMax.toFixed(1)}</text>
-          <text x={-4} y={H} textAnchor="end" className="tick">{built.yMin.toFixed(1)}</text>
+          <text x={-6} y={14} textAnchor="end" className="tick">{built.yMax.toFixed(1)}</text>
+          <text x={-6} y={H} textAnchor="end" className="tick">{built.yMin.toFixed(1)}</text>
           {built.bands.map((b, i) => <path key={i} d={b.d} className={b.late ? "band band-late" : "band"} />)}
           {built.lines.map((l, i) => <path key={i} d={l.d} className={l.late ? "line line-late" : "line"} />)}
           {built.dots.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={2.5} className={d.late ? "dot dot-late" : "dot"} />)}

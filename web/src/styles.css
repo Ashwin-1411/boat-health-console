@@ -63,7 +63,7 @@ button.link { border: none; background: none; padding: 0; text-decoration: under
 .value .field { margin-left: auto; color: var(--muted); font-size: .85rem; }
 .stale { color: var(--grey); text-decoration: line-through; text-decoration-thickness: 2px; opacity: .85; }
 .caption { margin: 0; font-weight: 700; color: var(--warn); }
-.others { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .2rem .8rem; margin: 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.others { display: grid; grid-template-columns: repeat(2, 1fr); gap: .2rem .8rem; margin: 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .others div { display: flex; justify-content: space-between; gap: .4rem; }
 .others dt { color: var(--muted); } .others dd { margin: 0; }
 .age, .reason { margin: 0; }
@@ -78,7 +78,7 @@ button.link { border: none; background: none; padding: 0; text-decoration: under
 .chart svg { width: 100%; height: auto; display: block; }
 .plot { fill: #fff; stroke: var(--line); }
 .grid { stroke: var(--line); stroke-dasharray: 2 3; }
-.tick { font-size: 10px; fill: var(--muted); }
+.tick { font-size: 17px; fill: #374151; }
 .line { fill: none; stroke: #0b3d91; stroke-width: 1.8; }
 .line-late { stroke: #a14a00; stroke-dasharray: 5 3; }
 .band { fill: #0b3d91; fill-opacity: .25; stroke: #0b3d91; stroke-width: .6; }
