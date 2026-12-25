@@ -42,6 +42,8 @@ class Monitor:
         self._burst_written = None  # the burst details last saved, to save only on change
         self._store_failing = False
         self._wanted_since = {}  # ("open"|"resolve", key) -> when the change was first needed
+        self._wanted_details = {}  # key -> details as they were when the alert was first needed
+        self._lapsed = {}          # key -> (began, details): needed, never written, already over
 
     def on_readings(self, readings, received_at: datetime, received_mono: float) -> None:
         """Called by /ingest with the readings that were newly stored.
@@ -105,14 +107,30 @@ class Monitor:
         # A change that cannot be written yet (database down) keeps the time it was first needed,
         # so the alert says when the problem began, not when the database came back.
         wanted = {("open", k) for k in changes.opened} | {("resolve", k) for k in changes.resolved}
+        for w, since in self._wanted_since.items():
+            if w[0] == "open" and w not in wanted:
+                # Wanted, never written (database down), and the problem has gone again. It still
+                # happened, so it is written below as an alert that is already over.
+                self._lapsed[w[1]] = (since, self._wanted_details.pop(w[1]))
         self._wanted_since = {w: t for w, t in self._wanted_since.items() if w in wanted}
         for w in wanted:
-            self._wanted_since.setdefault(w, now_wall)
+            if w not in self._wanted_since:
+                self._wanted_since[w] = now_wall
+                if w[0] == "open":
+                    self._wanted_details[w[1]] = self._details_for(w[1])
+
+        for key, (since, details) in list(self._lapsed.items()):
+            alert_id = await self.store.open(key, since, details)
+            await self.store.resolve(alert_id, now_wall, None)
+            del self._lapsed[key]
+            log.info("ALERT RECORDED LATE %s %s (it began %s and was over before it could be written)",
+                     key[0], key[1] or "boat", since.strftime("%H:%M:%S"))
 
         for key in changes.opened:
             alert_id = await self.store.open(key, self._wanted_since[("open", key)], self._details_for(key))
             self.alerts.confirm_opened(key, alert_id)
             self._wanted_since.pop(("open", key), None)
+            self._wanted_details.pop(key, None)
             if key == alerts.STALE_BURST:
                 self._burst_written = self.burst.details()
             log.info("ALERT OPENED   %s %s (id %s)", key[0], key[1] or "boat", alert_id)

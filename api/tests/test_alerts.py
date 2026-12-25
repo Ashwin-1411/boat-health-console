@@ -256,3 +256,25 @@ def test_a_database_failure_does_not_stop_checking_and_the_alert_keeps_its_real_
     # Written once the database answered (after 27 s), but stamped with when the sensor went silent
     assert key == SILENT_GPS and 22.0 < opened < 22.6
     assert monitor.verdicts["gps"].state == health.SILENT   # health kept being checked all along
+
+
+def test_a_silence_that_ends_while_the_database_is_down_is_still_recorded():
+    """Found by stopping the database for 30 s: the sensors were silent, but by the time the alerts
+    could be written the data was back, the conditions had cleared, and no alert was ever written."""
+    store = MemoryStore()
+    monitor = Monitor(store)
+    # link down 20 s to 26 s, so every sensor is silent for a while, then catches up
+    readings = fifo_readings(60, drop_from_ms=20_000, drop_to_ms=26_000)
+
+    def on_step(now_ms):
+        store.fail = 20_000 <= now_ms < 40_000     # the database is down for the whole silence and 14 s more
+
+    drive(monitor, readings, 60_000, on_step=on_step)
+
+    opened = {key: t for key, t in store.opened()}
+    resolved = {key for key, _ in store.resolved()}
+    for sensor in ("gps", "battery", "imu"):
+        key = ("silent", sensor)
+        assert key in opened, f"no silent alert for {sensor} was ever written"
+        assert 20.5 < opened[key] < 24.0, (sensor, opened[key])   # when it went silent, not when the database came back (40 s)
+        assert key in resolved
