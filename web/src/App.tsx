@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { ApiFailure, call, type User } from "./api.ts";
 import { Cover } from "./components/Cover.tsx";
+import { FaultsPanel } from "./components/FaultsPanel.tsx";
 import { Login } from "./components/Login.tsx";
+import { AlertsPanel } from "./components/AlertsPanel.tsx";
+import { AuditPanel } from "./components/AuditPanel.tsx";
 import { Chart } from "./components/Chart.tsx";
 import { SensorCard } from "./components/SensorCard.tsx";
 import { elapsedMs, isDisconnected } from "./lib/time.ts";
@@ -50,6 +53,15 @@ function Console({ user, onLoggedOut }: { user: User; onLoggedOut: () => void })
               <SensorCard key={s.id} sensor={s} elapsedMs={elapsed} connected={!disconnected} chart={<Chart sensor={s.id} now={now} connected={!disconnected} />} />
             ))}
           </section>
+          {received && (
+            <div className="lower">
+              <AlertsPanel user={user} open={received.snapshot.alerts} serverTime={received.snapshot.server_time} elapsedMs={elapsed} />
+              <div className="stack">
+                <FaultsPanel user={user} faults={received.snapshot.faults} />
+                <AuditPanel user={user} />
+              </div>
+            </div>
+          )}
         </main>
         {disconnected && (
           <Cover everConnected={received !== null} ageS={elapsed / 1000} attempt={link === "open" ? 0 : attempt} />

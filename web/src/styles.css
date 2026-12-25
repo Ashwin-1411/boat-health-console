@@ -87,3 +87,17 @@ button.link { border: none; background: none; padding: 0; text-decoration: under
 .chart-note { margin: .1rem 0 0; font-size: .82rem; color: var(--muted); }
 .chart-old .line, .chart-old .band, .chart-old .dot { stroke: var(--grey); fill-opacity: .1; opacity: .6; }
 .chart-old .chart-note { color: var(--warn); font-weight: 700; }
+
+.lower { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 1rem; align-items: start; }
+.stack { display: grid; gap: 1rem; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+.panel h3 { font-size: .9rem; margin: .8rem 0 .3rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.alert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; max-height: 22rem; overflow: auto; }
+.alert-row { display: flex; justify-content: space-between; gap: .6rem; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: .5rem .6rem; }
+.alert-open { border: 2px solid var(--bad); background: var(--bad-bg); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--line); }
+.faults button { width: 100%; text-align: left; }
+.fault-on { background: var(--warn-bg); border: 2px solid var(--warn); font-weight: 700; }
+.scroll { max-height: 18rem; overflow: auto; }
+.audit-bad td { color: var(--bad); font-weight: 600; }
