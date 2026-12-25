@@ -30,7 +30,8 @@ One sensor out of three (shortened; the real answer has all three and the `limit
 The fault buttons on the page call this. Operator only:
 
 ```
-curl -s -X POST -u operator:operator123 -H "Content-Type: application/json" \n  -d '{"fault":"frozen","action":"start","sensor":"imu"}' http://localhost:8080/simulator/faults
+curl -s -X POST -u operator:operator123 -H "Content-Type: application/json" \
+  -d '{"fault":"frozen","action":"start","sensor":"imu"}' http://localhost:8080/simulator/faults
 ```
 
 It answers with every fault that is on: `{"silent":{"gps":false,"battery":false,"imu":false},"frozen":{"gps":false,"battery":false,"imu":true},"link_drop":false}`.
