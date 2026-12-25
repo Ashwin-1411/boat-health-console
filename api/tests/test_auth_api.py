@@ -96,3 +96,22 @@ def test_login_body_problems_use_the_standard_error_shape(api):
         status, payload, _ = request("POST", "/auth/login", body)
         assert status == 422 and payload["error"]["code"] == "validation_error"
     assert request("POST", "/auth/login", raw=b"not json")[0] == 422
+
+
+def test_a_cookie_cannot_change_things_from_another_origin(api, db, operator_token, open_alert):
+    cookie = {"Cookie": f"session={operator_token}"}
+    for origin in ("http://evil.example", "null"):
+        status, body, _ = request("POST", f"/alerts/{open_alert}/acknowledge", {}, {**cookie, "Origin": origin})
+        assert status == 403 and body["error"]["code"] == "forbidden_origin", origin
+    assert db("SELECT acknowledged_at FROM alerts WHERE id = $1", open_alert)[0]["acknowledged_at"] is None
+    # reading is allowed, and so is the same host (a browser on this page)
+    assert request("GET", "/auth/me", None, {**cookie, "Origin": "http://evil.example"})[0] == 200
+    same = {**cookie, "Origin": "http://127.0.0.1:8765"}
+    assert request("POST", f"/alerts/{open_alert}/acknowledge", {}, same)[0] == 200
+
+
+def test_an_expired_session_is_refused(api, db):
+    token = api.login("viewer", "viewer123")
+    from app.auth import hash_token
+    db("UPDATE sessions SET expires_at = now() - interval '1 second' WHERE token_hash = $1", hash_token(token))
+    assert request("GET", "/auth/me", None, bearer(token))[0] == 401
