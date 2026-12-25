@@ -62,7 +62,7 @@ def _describe(body: bytes) -> tuple[str, str | None]:
     """(audit action, audit target) for a fault request, without trusting its shape."""
     try:
         data = json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):
         return "fault", None
     if not isinstance(data, dict):
         return "fault", None

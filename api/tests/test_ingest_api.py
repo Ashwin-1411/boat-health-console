@@ -71,3 +71,12 @@ def test_11_sample_gives_the_documented_result(api, path):
         # the first problem names the reading and the field
         first = body["error"]["details"][0]
         assert first["index"] == expect["index"] and first["field"] == expect["field"], (path.name, first)
+
+
+def test_deeply_nested_json_is_a_400_not_a_500(api):
+    nested = "[" * 100_000
+    for path, headers in (("/ingest", KEY), ("/auth/login", {})):
+        status, body, _ = request("POST", path, raw=nested.encode(), headers=headers)
+        assert status == 400, path                      # a client error, never a 500
+        assert body["error"]["code"] in ("invalid_json", "bad_request")
+

@@ -49,6 +49,11 @@ def install_error_handlers(app: FastAPI) -> None:
     async def handle_api_error(request: Request, exc: ApiError):
         return error_response(exc.status, exc.code, exc.message, exc.details)
 
+    @app.exception_handler(RecursionError)
+    async def handle_too_deep(request: Request, exc: RecursionError):
+        # json.loads gives up on absurdly deep nesting such as 100,000 brackets. That is a bad request.
+        return error_response(400, "invalid_json", "The request body is nested too deeply to be valid.")
+
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(request: Request, exc: RequestValidationError):
         details = [
