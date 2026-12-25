@@ -243,7 +243,7 @@ def test_start_up_grace_then_silent_alerts_if_nothing_ever_arrives():
     assert all(10.0 < t < 10.6 for _, t in store.opened())
 
 
-def test_a_database_failure_does_not_stop_checking_and_the_alert_opens_once_it_is_back():
+def test_a_database_failure_does_not_stop_checking_and_the_alert_keeps_its_real_start_time():
     store = MemoryStore()
     monitor = Monitor(store)
     readings = [r for r in fifo_readings(40) if not (r[2] == "gps" and r[1] >= 20_000)]
@@ -253,5 +253,6 @@ def test_a_database_failure_does_not_stop_checking_and_the_alert_opens_once_it_i
 
     drive(monitor, readings, 40_000, on_step=on_step)
     ((key, opened),) = store.opened()
-    assert key == SILENT_GPS and 27.0 <= opened < 27.5     # opened as soon as the database answered
+    # Written once the database answered (after 27 s), but stamped with when the sensor went silent
+    assert key == SILENT_GPS and 22.0 < opened < 22.6
     assert monitor.verdicts["gps"].state == health.SILENT   # health kept being checked all along

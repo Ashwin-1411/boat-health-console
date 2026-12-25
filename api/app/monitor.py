@@ -41,6 +41,7 @@ class Monitor:
         self._loaded = False    # have the open alerts been read from the database yet?
         self._burst_written = None  # the burst details last saved, to save only on change
         self._store_failing = False
+        self._wanted_since = {}  # ("open"|"resolve", key) -> when the change was first needed
 
     def on_readings(self, readings, received_at: datetime, received_mono: float) -> None:
         """Called by /ingest with the readings that were newly stored.
@@ -101,17 +102,26 @@ class Monitor:
             active.add(alerts.STALE_BURST)
         changes = self.alerts.step(now_mono, active, hold)
 
+        # A change that cannot be written yet (database down) keeps the time it was first needed,
+        # so the alert says when the problem began, not when the database came back.
+        wanted = {("open", k) for k in changes.opened} | {("resolve", k) for k in changes.resolved}
+        self._wanted_since = {w: t for w, t in self._wanted_since.items() if w in wanted}
+        for w in wanted:
+            self._wanted_since.setdefault(w, now_wall)
+
         for key in changes.opened:
-            alert_id = await self.store.open(key, now_wall, self._details_for(key))
+            alert_id = await self.store.open(key, self._wanted_since[("open", key)], self._details_for(key))
             self.alerts.confirm_opened(key, alert_id)
+            self._wanted_since.pop(("open", key), None)
             if key == alerts.STALE_BURST:
                 self._burst_written = self.burst.details()
             log.info("ALERT OPENED   %s %s (id %s)", key[0], key[1] or "boat", alert_id)
 
         for key in changes.resolved:
             final = self.burst.details() if key == alerts.STALE_BURST else None
-            await self.store.resolve(self.alerts.open[key], now_wall, final)
+            await self.store.resolve(self.alerts.open[key], self._wanted_since[("resolve", key)], final)
             self.alerts.confirm_resolved(key)
+            self._wanted_since.pop(("resolve", key), None)
             log.info("ALERT RESOLVED %s %s", key[0], key[1] or "boat")
 
         # While a burst is open, keep its count and time span up to date
