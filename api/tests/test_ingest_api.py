@@ -77,6 +77,50 @@ def test_deeply_nested_json_is_a_400_not_a_500(api):
     nested = "[" * 100_000
     for path, headers in (("/ingest", KEY), ("/auth/login", {})):
         status, body, _ = request("POST", path, raw=nested.encode(), headers=headers)
-        assert status == 400, path                      # a client error, never a 500
+        assert status == 400, path
         assert body["error"]["code"] in ("invalid_json", "bad_request")
 
+
+def test_a_huge_body_is_refused_before_it_is_read(api):
+    """The api used to read any size. nginx stops 1 MB on port 8080, but port 8000 is open too.
+
+    The server answers 413 without reading the rest, so a client that is still uploading may see
+    the connection reset instead of the 413 text. Both mean "refused, not read"."""
+    import http.client
+    import urllib.error
+
+    from live_server import PORT
+    padding = b'{"readings": [], "pad": "' + b"x" * 2_000_000 + b'"}'
+
+    def refused(send):
+        try:
+            status, body, _ = send()
+        except (urllib.error.URLError, ConnectionError):
+            return True
+        assert status == 413 and body["error"]["code"] == "payload_too_large"
+        return True
+
+    assert refused(lambda: request("POST", "/ingest", raw=padding, headers=KEY))
+    assert refused(lambda: request("POST", "/auth/login", raw=padding))
+
+    # no Content-Length: sent in chunks, so the size is only known by counting
+    def chunked():
+        conn = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
+        try:
+            conn.request("POST", "/ingest", body=(padding[i:i + 65536] for i in range(0, len(padding), 65536)),
+                         headers={"X-Device-Key": DEVICE_KEY, "Content-Type": "application/json"}, encode_chunked=True)
+            response = conn.getresponse()
+            return response.status, json.loads(response.read()), None
+        finally:
+            conn.close()
+    assert refused(chunked)
+
+    # and the server is fine afterwards
+    assert request("GET", "/health")[0] == 200
+
+
+def test_a_full_batch_of_500_readings_still_goes_through(api):
+    readings = [{"sensor": "battery", "recorded_at": now_iso(-7200 - i * 0.01), "seq": i,
+                 "values": {"soc_pct": 50.123456789, "voltage": 12.123456789}} for i in range(500)]
+    status, body, _ = request("POST", "/ingest", {"readings": readings}, KEY)
+    assert status == 200 and body["stored"] == 500
