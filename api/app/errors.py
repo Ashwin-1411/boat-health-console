@@ -13,6 +13,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from . import db
+
 log = logging.getLogger("api")
 
 
@@ -62,6 +64,13 @@ def install_error_handlers(app: FastAPI) -> None:
             message = str(exc.detail)
         code = _HTTP_CODES.get(exc.status_code, "error")
         return error_response(exc.status_code, code, message)
+
+    async def handle_db_down(request: Request, exc: Exception):
+        return error_response(503, "database_unavailable", "The database is not available right now.")
+
+    # Any route that forgets to catch a database outage still answers 503, not 500
+    for exc_type in db.DB_DOWN:
+        app.add_exception_handler(exc_type, handle_db_down)
 
     @app.exception_handler(Exception)
     async def handle_unexpected(request: Request, exc: Exception):

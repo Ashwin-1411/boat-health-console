@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from . import db, routes_alerts, routes_ingest, routes_sensors, routes_simulator
+from . import db, routes_alerts, routes_auth, routes_ingest, routes_sensors, routes_simulator
 from .errors import install_error_handlers
 from .monitor import Monitor
 
@@ -18,15 +18,17 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s.%(msecs)03d %(name)s
 async def lifespan(app: FastAPI):
     monitor = Monitor()
     app.state.monitor = monitor
-    check_loop = asyncio.create_task(monitor.run())
+    tasks = [asyncio.create_task(monitor.run())]
     yield
-    check_loop.cancel()
-    await asyncio.gather(check_loop, return_exceptions=True)
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
     await db.close_pool()
 
 
 app = FastAPI(title="Boat health console", lifespan=lifespan)
 install_error_handlers(app)
+app.include_router(routes_auth.router)
 app.include_router(routes_ingest.router)
 app.include_router(routes_simulator.router)
 app.include_router(routes_sensors.router)

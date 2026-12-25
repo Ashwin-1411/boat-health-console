@@ -4,12 +4,12 @@ import json
 import time
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 
-from . import alerts, db, health
+from . import alerts, auth, db, health
 from .errors import ApiError
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(auth.current_user)])   # any logged-in user
 
 MAX_HISTORY_S = 600
 IMU_BUCKETS = 300  # the imu chart gets at most this many min/max buckets
@@ -17,7 +17,6 @@ IMU_BUCKETS = 300  # the imu chart gets at most this many min/max buckets
 
 @router.get("/sensors")
 async def get_sensors(request: Request):
-    # TODO(phase 4): require a login (any role) here.
     now_wall = datetime.now(timezone.utc)
     sensors = request.app.state.monitor.sensor_snapshot(time.monotonic(), now_wall)
     return {"server_time": now_wall.isoformat(), "sensors": sensors}
@@ -30,7 +29,6 @@ async def get_history(sensor_id: str, seconds: int = Query(60, ge=1, le=MAX_HIST
     gps and battery: every reading. imu (20 a second): min and max per bucket.
     A gap in the data is a gap in the list: the chart must not join across it.
     """
-    # TODO(phase 4): require a login (any role) here.
     if sensor_id not in health.SENSORS:
         raise ApiError(404, "unknown_sensor", f"There is no sensor called {sensor_id!r}. Use one of: {', '.join(health.SENSORS)}.")
 
