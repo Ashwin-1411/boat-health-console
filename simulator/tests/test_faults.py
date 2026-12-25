@@ -125,3 +125,13 @@ def test_control_server_state_and_error_shape():
     error = bad.json()["error"]
     assert error["code"] == "validation_error" and error["details"][0]["field"] == "sensor"
     assert client.post("/faults", content=b"nope").status_code == 400
+
+
+def test_clock_jump_after_sleep_is_noticed():
+    from datetime import datetime, timedelta, timezone
+    from main import clock_jumped
+    t = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+    assert not clock_jumped(t, t + timedelta(milliseconds=30))       # normal jitter
+    assert not clock_jumped(t, t + timedelta(seconds=4.9))
+    assert clock_jumped(t, t + timedelta(seconds=5.1))               # the VM slept
+    assert not clock_jumped(t, t - timedelta(seconds=3))             # a tick that is early is fine

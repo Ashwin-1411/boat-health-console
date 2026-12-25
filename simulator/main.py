@@ -23,6 +23,15 @@ QUEUE_SECONDS = 2 * 60 * 60     # the queue holds 2 hours of readings
 QUEUE_CAP = sum(model.RATES_HZ.values()) * QUEUE_SECONDS
 
 
+MAX_LAG_S = 5.0
+
+
+def clock_jumped(scheduled: datetime, now_wall: datetime) -> bool:
+    """True if the sensor time has fallen far behind the wall clock, as after the laptop sleeps.
+    A normal late tick is a few milliseconds, and a link drop delays sending, not producing."""
+    return (now_wall - scheduled).total_seconds() > MAX_LAG_S
+
+
 class Producer:
     """Makes a reading for every sensor tick that is due, and queues it."""
 
@@ -68,6 +77,13 @@ class Producer:
                 await asyncio.sleep(delay)
             # recorded_at is the sensor's clock: start time plus the tick's offset
             when = start_wall + timedelta(seconds=base_tick / BASE_HZ)
+            now_wall = datetime.now(timezone.utc)
+            if clock_jumped(when, now_wall):
+                # The machine slept (the monotonic clock stops, the wall clock does not).
+                # Start the schedule again from now, or every reading would be old for ever.
+                start_wall = now_wall - timedelta(seconds=base_tick / BASE_HZ)
+                start_mono = time.monotonic() - base_tick / BASE_HZ
+                when = now_wall
             self.produce(base_tick, when)
             base_tick += 1
 
