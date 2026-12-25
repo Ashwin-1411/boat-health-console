@@ -1,10 +1,6 @@
 # Boat health console
 
-A live dashboard for one unmanned boat that can tell a healthy sensor from one that is silent, frozen or behind. It runs on one laptop with no internet.
-
-The one rule: **old data must never look live.**
-
-Status: work in progress. The full README (how it works, how to test it, measured results) will be written as the project is completed.
+A live dashboard for one unmanned boat. For each sensor (gps, battery, imu) it says whether the value is **Live**, **Silent** (nothing arriving), **Frozen** (arriving, but the same value) or **Behind** (arriving late). The one rule: **old data must never look live.** It runs on one laptop, with no internet after the first build.
 
 ## Run
 
@@ -12,31 +8,75 @@ Status: work in progress. The full README (how it works, how to test it, measure
 docker compose up
 ```
 
-Then open http://localhost:8080. The first build needs the internet once (for `pip` and `npm`); running it does not.
+Open http://localhost:8080. The first build needs the internet once; running it does not ([steps to show this](docs/offline-demo.md)). Two demo logins, local use only: `operator` / `operator123` (can start faults and acknowledge alerts) and `viewer` / `viewer123` (read only). A built-in simulator makes the sensors; its fault buttons are on the page.
 
-Demo accounts (local use only): `operator` / `operator123` can acknowledge alerts and start faults, `viewer` / `viewer123` is read only.
-
-## Test
+## Example call
 
 ```
-docker compose --profile test run --rm tests      # API tests, against a separate throwaway PostgreSQL
-docker compose --profile test down                # afterwards, to stop that test database
+curl -s -u viewer:viewer123 http://localhost:8080/sensors
 ```
 
-The web page tests (`npm test`) run inside the web image build, so a broken rule fails `docker compose build web`. The simulator tests run with `pytest` in `simulator/`.
+One sensor out of three (shortened; the real answer has all three and the `limits` text):
+
+```
+{"id":"gps","state":"LIVE","reason":"Fresh data, newest value is 0.9 s old",
+ "values":{"lat":13.050311,"lon":80.2799709,"speed_mps":1.54,"heading_deg":350.0},
+ "recorded_at":"2026-12-25T07:32:05.616874+00:00","received_at":"2026-12-25T07:32:05.619824+00:00",
+ "age_s":0.888,"unchanged_for_s":0.0, ...}
+```
+
+## Results
+
+**Not measured yet.** The table is filled in only from `api/tools/measure.py` run on the machine below (`docker compose exec -T api python tools/measure.py`, about 45 minutes). Nothing here is estimated.
+
+Machine: Lenovo 83HX, AMD Ryzen AI 7 350 (8 cores, 16 threads), 15.8 GB RAM, Windows 11 Home Single Language 10.0.26300, Docker Desktop 29.5.3 (its Linux VM sees 16 CPUs and about 7.6 GB).
+
+| FAULT | SECONDS UNTIL ALERT | MISSED | FALSE ALERTS IN 10 MIN |
+|---|---|---|---|
+| Sensor silent | to be measured | to be measured | to be measured |
+| Value frozen | to be measured | to be measured | to be measured |
+| Burst of old readings | to be measured | to be measured | to be measured |
+
+## Which clock each part of the screen uses
+
+Every reading has `recorded_at` (set by the sensor) and `received_at` (set by the API when it arrives).
+
+| Part of the screen | Uses |
+|---|---|
+| Value age | now minus `recorded_at` |
+| Silent check | now minus last `received_at` |
+| Behind check | now minus newest `recorded_at` |
+| Frozen check | `recorded_at` span over which the value has not changed |
+| Chart x-axis | `recorded_at` |
+| Late marking on chart | `received_at` minus `recorded_at` |
+| Alert opened / acknowledged / resolved | API clock |
+
+The page adds its own elapsed time (`performance.now()`) to the server's age, and shows a "Console disconnected" cover if no update arrives for 2 s.
+
+## One decision and what it cost
+
+Readings that cannot be stored count as not received. If the database is down, the API does not trust readings it could not keep, so every sensor goes Silent rather than Live. The cost: a database restart looks like a short total silence, and the REST API (which needs the database for login) answers 503 meanwhile. More in [docs/decisions.md](docs/decisions.md).
+
+## Tests
+
+```
+docker compose --profile test run --rm tests     # API: 105 tests, on a separate throwaway database
+docker compose --profile test down
+```
+
+Web tests (15) run inside the web image build. Simulator tests (34): `pytest` in `simulator/`.
+
+## What was cut
+
+- The Playwright test. The page was checked by hand in a real browser (each fault, both roles, API stopped), not by a test in the repo.
+- The retention job. Readings are never deleted, so the database grows. `RETENTION_HOURS` is read from the settings but nothing uses it yet.
 
 ## What still fails
 
-Found by breaking the running system on purpose (phase 6). Things that were fixed are in the git log, not here. These were seen or checked, and left alone on purpose.
+The main ones; the full list is in [docs/what-still-fails.md](docs/what-still-fails.md).
 
-- **A frozen stretch that starts and ends inside an outage is not reported as frozen.** If a sensor freezes during a link drop and unfreezes before the link returns, the late burst is reported but no "frozen" alert is, because by the time the data arrives the newest value is changing again.
-- **A database outage takes the REST API down with it, and the sensors look silent.** Login needs the database, so `/sensors` and friends answer 503. Readings that cannot be stored are treated as not received, so every sensor goes Silent. The live page keeps updating and says so. After the database returns the alerts are written, with the times the problems began.
-- **After a simulator restart its faults are off.** The simulator keeps fault state in memory. Also, `docker kill` counts as a manual stop, so Docker does not restart that container. I could not make the simulator crash on its own, so restart-after-a-crash is **not verified**.
-- **A link drop longer than the 2 hour queue cap loses the oldest readings.** I tried 5 seconds and 2 minutes (nothing lost, drained in about 15 s), not 2 hours.
-- **Errors that come from nginx are HTML, not the standard JSON shape:** 404 for a made-up file, 413 above 1 MB, 414, and 502/504 while the API is down. The page handles them; a script calling port 8080 would see HTML.
-- **`/docs` and `/openapi.json` are open without a login on port 8000** (bound to 127.0.0.1). They list the routes. Not on port 8080.
-- **The login lockout can be abused.** Someone who knows a username can keep it locked, and someone who invents a new username each time gets one guess per name, each writing an audit row. The lockout counts are in memory and reset when the API restarts.
-- **If the computer's clock is stepped forward, the "Console disconnected" cover overstates how old the values are.** This happened once while testing. It errs toward "older", on purpose.
-- **The session cookie is not marked `Secure`,** because the console runs over plain http on localhost.
-- **A reload while the database is down shows "Loading…" for a few seconds,** then "cannot say who you are, retrying". It does not log you out.
-- **No unit test for the IMU min/max history SQL.** It was only checked against the running system.
+- A freeze that starts and ends inside a link drop is reported as a burst only, not as frozen.
+- A database outage takes the REST API down, and the sensors look silent.
+- Restart of the simulator after a crash is **not verified**. A restart also turns its faults off.
+- nginx's own errors (404, 413, 414) are HTML, not the JSON error shape.
+- The login lockout can be abused to lock someone out for 60 s.
