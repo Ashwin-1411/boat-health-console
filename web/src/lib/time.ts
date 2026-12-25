@@ -45,3 +45,12 @@ export function formatAge(s: number | null): string {
   if (s < 7200) return `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
   return `${(s / 3600).toFixed(1)} h`;
 }
+
+/**
+ * The age at which this page stops calling a value live by itself: the stricter of the
+ * BEHIND limit and the silent limit. (The imu goes silent after 1 s, so it must not read
+ * "Live" at 2 s just because the BEHIND limit is 2 s.)
+ */
+export function stalenessLimitS(limits: { behind_s: number; silent_s: number }): number {
+  return Math.min(limits.behind_s, limits.silent_s);
+}

@@ -36,3 +36,9 @@ test("ages read plainly", () => {
   assert.equal(formatAge(4309.8), "71 min 50 s");
   assert.equal(formatAge(null), "no data yet");
 });
+
+test("the page's own age limit is the stricter of behind and silent", async () => {
+  const { stalenessLimitS } = await import("./time.ts");
+  assert.equal(stalenessLimitS({ behind_s: 2, silent_s: 1 }), 1);   // imu
+  assert.equal(stalenessLimitS({ behind_s: 2, silent_s: 3 }), 2);   // gps, battery
+});

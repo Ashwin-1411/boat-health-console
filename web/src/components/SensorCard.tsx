@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Sensor } from "../api.ts";
-import { displayedAgeS, formatAge, trustOf } from "../lib/time.ts";
+import { displayedAgeS, formatAge, stalenessLimitS, trustOf } from "../lib/time.ts";
 import { StateBadge } from "./StateBadge.tsx";
 
 const TITLES = { gps: "GPS", battery: "Battery", imu: "IMU (motion)" } as const;
@@ -20,11 +20,19 @@ function show(sensor: Sensor, field: string): string {
   return v.toFixed(DIGITS[field] ?? 1);
 }
 
+function caption(sensor: Sensor, age: number | null): string {
+  if (sensor.values === null) return "No value has been received yet.";
+  if (sensor.state === "FROZEN") {
+    return `Readings keep arriving but the value has not changed for ${formatAge(sensor.unchanged_for_s)}. Not live.`;
+  }
+  return `Last known value, ${formatAge(age)} old. Not live.`;
+}
+
 export function SensorCard({ sensor, elapsedMs, connected, chart }: {
   sensor: Sensor; elapsedMs: number; connected: boolean; chart: ReactNode;
 }) {
   const age = displayedAgeS(sensor.age_s, elapsedMs);
-  const trust = trustOf(sensor.state, connected, age, sensor.limits.behind_s);
+  const trust = trustOf(sensor.state, connected, age, stalenessLimitS(sensor.limits));
   // The server said LIVE but the age we would show is already over the limit: do not say Live.
   const badge = sensor.state === "LIVE" && trust === "untrusted" ? "OLD" : sensor.state;
   const main = MAIN_FIELD[sensor.id];
@@ -47,9 +55,7 @@ export function SensorCard({ sensor, elapsedMs, connected, chart }: {
       </div>
       {trust === "untrusted" && (
         <p className="caption">
-          {sensor.values === null
-            ? "No value has been received yet."
-            : `Last known value, ${formatAge(age)} old. Not live.`}
+          {caption(sensor, age)}
         </p>
       )}
 
