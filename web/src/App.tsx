@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiFailure, call, type User } from "./api.ts";
 import { Cover } from "./components/Cover.tsx";
 import { Login } from "./components/Login.tsx";
+import { Chart } from "./components/Chart.tsx";
 import { SensorCard } from "./components/SensorCard.tsx";
 import { elapsedMs, isDisconnected } from "./lib/time.ts";
 import { useLive, useNow } from "./useLive.ts";
@@ -46,7 +47,7 @@ function Console({ user, onLoggedOut }: { user: User; onLoggedOut: () => void })
         <main className={`page ${disconnected ? "greyed" : ""}`} inert={disconnected}>
           <section className="cards" aria-label="Sensors">
             {received?.snapshot.sensors.map((s) => (
-              <SensorCard key={s.id} sensor={s} elapsedMs={elapsed} connected={!disconnected} chart={null} />
+              <SensorCard key={s.id} sensor={s} elapsedMs={elapsed} connected={!disconnected} chart={<Chart sensor={s.id} now={now} connected={!disconnected} />} />
             ))}
           </section>
         </main>
