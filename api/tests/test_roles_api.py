@@ -75,10 +75,11 @@ def test_operator_fault_request_reaches_the_simulator_and_is_audited(api, db, op
 def test_login_and_failed_login_are_audited(api, db):
     before = last_audit_id(db)
     request("POST", "/auth/login", {"username": "viewer", "password": "viewer123"})
-    request("POST", "/auth/login", {"username": "viewer", "password": "wrong"})
-    request("POST", "/auth/login", {"username": "x" * 500, "password": "wrong"})
+    request("POST", "/auth/login", {"username": "viewer", "password": "wrong-password-xyz"})
+    request("POST", "/auth/login", {"username": "nobody", "password": "wrong"})
+    status, _, _ = request("POST", "/auth/login", {"username": "x" * 500, "password": "wrong"})
+    assert status == 422                          # a huge made-up name is refused before it reaches the log
     rows = audit_rows(db, before)
-    assert [(r["actor"][:6], r["action"], r["outcome"]) for r in rows] == [
-        ("viewer", "login", "ok"), ("viewer", "login", "failed"), ("xxxxxx", "login", "failed")]
-    assert len(rows[2]["actor"]) <= 64          # a long made-up name cannot bloat the log
-    assert "wrong" not in str(dict(rows[1]))    # never log the password
+    assert [(r["actor"], r["action"], r["outcome"]) for r in rows] == [
+        ("viewer", "login", "ok"), ("viewer", "login", "failed"), ("nobody", "login", "failed")]
+    assert "wrong-password-xyz" not in str([dict(r) for r in rows])   # never log a password

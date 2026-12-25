@@ -54,10 +54,14 @@ def db(api, database_url):
 
 @pytest.fixture()
 def open_alert(db):
-    """A fresh real (not demo) open alert, so each test acknowledges its own."""
+    """A fresh real (not demo) open alert, so each test acknowledges its own.
+
+    frozen+battery: the API under test has no readings, so it only ever opens silent alerts,
+    and only one open alert per (kind, sensor) is allowed.
+    """
     rows = db(
         "INSERT INTO alerts (kind, sensor_id, opened_at, details) "
-        "VALUES ('silent', 'gps', now(), '{}') RETURNING id"
+        "VALUES ('frozen', 'battery', now(), '{}') RETURNING id"
     )
     alert_id = rows[0]["id"]
     yield alert_id
