@@ -71,5 +71,36 @@ services:
       timeout: 3s
       retries: 10
 
+  # ---- Tests: docker compose --profile test run --rm tests ----
+  # A separate, throwaway database (no volume), so tests never touch the demo data.
+  testdb:
+    profiles: ["test"]
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_USER: boat
+      POSTGRES_PASSWORD: boat_test_password
+      POSTGRES_DB: boat_test
+    volumes:
+      - ./api/sql:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U boat -d boat_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 3s
+
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: api/Dockerfile.tests
+    environment:
+      TEST_DATABASE_URL: postgresql://boat:boat_test_password@testdb:5432/boat_test
+    depends_on:
+      testdb:
+        condition: service_healthy
+
 volumes:
   dbdata:

@@ -1,0 +1,16 @@
+# Test image. Build context is the repo root, because test 6 uses the
+# simulator's model and tests 11 uses the samples folder.
+FROM python:3.12.8-slim
+
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+
+WORKDIR /work/api
+
+COPY api/requirements.txt api/requirements-dev.txt ./
+RUN pip install --no-cache-dir -r requirements-dev.txt
+
+COPY api/ ./
+COPY simulator/ /work/simulator/
+COPY samples/ /work/samples/
+
+CMD ["python", "-m", "pytest", "tests", "-q"]
