@@ -27,7 +27,9 @@ async def lifespan(app: FastAPI):
     await db.close_pool()
 
 
-app = FastAPI(title="Boat health console", lifespan=lifespan)
+# The built-in /docs and /redoc pages load their scripts from a CDN, which would break the
+# "nothing is loaded from outside" rule. They are switched off, with the schema they read.
+app = FastAPI(title="Boat health console", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 install_error_handlers(app)
 app.add_middleware(limits.BodyLimit)
 app.include_router(routes_auth.router)

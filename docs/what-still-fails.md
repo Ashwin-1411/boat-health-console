@@ -7,7 +7,6 @@ Found by breaking the running system on purpose (phase 6). Things that were fixe
 - **After a simulator restart its faults are off.** The simulator keeps fault state in memory. Also, `docker kill` counts as a manual stop, so Docker does not restart that container. I could not make the simulator crash on its own, so restart-after-a-crash is **not verified**.
 - **A link drop longer than the 2 hour queue cap loses the oldest readings.** I tried 5 seconds and 2 minutes (nothing lost, drained in about 15 s), not 2 hours.
 - **Errors that come from nginx are HTML, not the standard JSON shape:** 404 for a made-up file, 413 above 1 MB, 414, and 502/504 while the API is down. The page handles them; a script calling port 8080 would see HTML.
-- **`/docs` and `/openapi.json` are open without a login on port 8000** (bound to 127.0.0.1). They list the routes. Not on port 8080.
 - **The login lockout can be abused.** Someone who knows a username can keep it locked, and someone who invents a new username each time gets one guess per name, each writing an audit row. The lockout counts are in memory and reset when the API restarts.
 - **If the computer's clock is stepped forward, the "Console disconnected" cover overstates how old the values are.** This happened once while testing. It errs toward "older", on purpose.
 - **The session cookie is not marked `Secure`,** because the console runs over plain http on localhost.

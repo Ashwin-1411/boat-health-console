@@ -124,3 +124,10 @@ def test_a_full_batch_of_500_readings_still_goes_through(api):
                  "values": {"soc_pct": 50.123456789, "voltage": 12.123456789}} for i in range(500)]
     status, body, _ = request("POST", "/ingest", {"readings": readings}, KEY)
     assert status == 200 and body["stored"] == 500
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_the_built_in_docs_pages_are_off_because_they_load_scripts_from_a_cdn(api, path):
+    status, body, _ = request("GET", path)
+    assert status == 404
+    assert set(body["error"]) >= {"code", "message"}
