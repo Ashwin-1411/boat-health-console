@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from . import db, routes_alerts, routes_audit, routes_auth, routes_ingest, routes_sensors, routes_simulator
+from . import db, live, routes_alerts, routes_audit, routes_auth, routes_ingest, routes_sensors, routes_simulator
 from .errors import install_error_handlers
 from .monitor import Monitor
 
@@ -18,7 +18,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s.%(msecs)03d %(name)s
 async def lifespan(app: FastAPI):
     monitor = Monitor()
     app.state.monitor = monitor
-    tasks = [asyncio.create_task(monitor.run())]
+    app.state.hub = live.Hub(monitor)
+    tasks = [asyncio.create_task(monitor.run()), asyncio.create_task(app.state.hub.run())]
     yield
     for task in tasks:
         task.cancel()
@@ -34,6 +35,7 @@ app.include_router(routes_ingest.router)
 app.include_router(routes_simulator.router)
 app.include_router(routes_sensors.router)
 app.include_router(routes_alerts.router)
+app.include_router(live.router)
 
 
 @app.get("/health")
