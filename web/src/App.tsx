@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { ApiFailure, call, type User } from "./api.ts";
 import { Cover } from "./components/Cover.tsx";
 import { Login } from "./components/Login.tsx";
-import { displayedAgeS, elapsedMs, isDisconnected } from "./lib/time.ts";
+import { SensorCard } from "./components/SensorCard.tsx";
+import { elapsedMs, isDisconnected } from "./lib/time.ts";
 import { useLive, useNow } from "./useLive.ts";
 
 export function App() {
@@ -43,11 +44,11 @@ function Console({ user, onLoggedOut }: { user: User; onLoggedOut: () => void })
       </header>
       <div className="stage">
         <main className={`page ${disconnected ? "greyed" : ""}`} inert={disconnected}>
-          {received && (
-            <p className="muted">
-              {received.snapshot.sensors.length} sensors, snapshot {displayedAgeS(0, elapsed)!.toFixed(1)} s old
-            </p>
-          )}
+          <section className="cards" aria-label="Sensors">
+            {received?.snapshot.sensors.map((s) => (
+              <SensorCard key={s.id} sensor={s} elapsedMs={elapsed} connected={!disconnected} chart={null} />
+            ))}
+          </section>
         </main>
         {disconnected && (
           <Cover everConnected={received !== null} ageS={elapsed / 1000} attempt={link === "open" ? 0 : attempt} />

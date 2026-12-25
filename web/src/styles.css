@@ -46,3 +46,29 @@ button.link { border: none; background: none; padding: 0; text-decoration: under
 .cover p { margin: 0; font-size: 1.1rem; }
 .cover .muted { color: #e5e7eb; }
 .cover-title { font-size: 1.8rem !important; font-weight: 700; display: flex; align-items: center; gap: .6rem; justify-content: center; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; }
+.card { background: var(--panel); border: 2px solid var(--line); border-radius: 10px; padding: 1rem; display: grid; gap: .5rem; align-content: start; }
+.card header { display: flex; justify-content: space-between; align-items: center; }
+.card.untrusted { border-style: dashed; border-color: var(--grey); background: var(--grey-bg); }
+.badge { display: inline-flex; align-items: center; gap: .35rem; font-weight: 700; padding: .15rem .6rem; border-radius: 999px; border: 2px solid currentColor; }
+.s-live { color: var(--live); background: var(--live-bg); }
+.s-behind { color: var(--warn); background: var(--warn-bg); }
+.s-frozen { color: #1e3a8a; background: #e0e9ff; }
+.s-silent { color: var(--bad); background: var(--bad-bg); }
+.s-nodata { color: var(--grey); background: var(--grey-bg); }
+.value { display: flex; align-items: baseline; gap: .4rem; flex-wrap: wrap; }
+.value .big { font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.value .unit { font-size: 1.1rem; color: var(--muted); }
+.value .field { margin-left: auto; color: var(--muted); font-size: .85rem; }
+.stale { color: var(--grey); text-decoration: line-through; text-decoration-thickness: 2px; opacity: .85; }
+.caption { margin: 0; font-weight: 700; color: var(--warn); }
+.others { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .2rem .8rem; margin: 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.others div { display: flex; justify-content: space-between; gap: .4rem; }
+.others dt { color: var(--muted); } .others dd { margin: 0; }
+.age, .reason { margin: 0; }
+.reason { color: var(--muted); font-size: .92rem; }
+.unchanged { display: grid; gap: .2rem; font-size: .88rem; }
+.meter { height: .6rem; background: var(--grey-bg); border: 1px solid var(--grey); border-radius: 4px; overflow: hidden; }
+.meter-fill { height: 100%; background: var(--grey); }
+.meter-fill.full { background: var(--bad); }
