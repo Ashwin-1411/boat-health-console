@@ -75,6 +75,12 @@ class LoginThrottle:
                 self.failures.clear()
         self._recent(name, now).append(now)
 
+    def give_back(self, name: str) -> None:
+        """Take back the latest attempt: it never got as far as checking a password."""
+        times = self.failures.get(name)
+        if times:
+            times.pop()
+
     def clear(self, name: str) -> None:
         self.failures.pop(name, None)
 
@@ -158,11 +164,16 @@ async def check_credentials(username: str, password: str) -> dict | None:
     # Count this attempt BEFORE checking it, and take the count back on success. If we counted
     # afterwards, many guesses sent at once would all pass the check above before any was counted.
     login_throttle.record_failure(username, time.monotonic())
-    pool = await db.get_pool()
-    row = await pool.fetchrow(
-        "SELECT id, username, password_hash, role FROM users WHERE username = $1", username, timeout=5)
-    stored = row["password_hash"] if row else _UNKNOWN_USER_HASH
-    matches = await password_matches(stored, password)
+    try:
+        pool = await db.get_pool()
+        row = await pool.fetchrow(
+            "SELECT id, username, password_hash, role FROM users WHERE username = $1", username, timeout=5)
+        stored = row["password_hash"] if row else _UNKNOWN_USER_HASH
+        matches = await password_matches(stored, password)
+    except BaseException:
+        # The database (or the request) failed before any password was judged. That is not a wrong guess.
+        login_throttle.give_back(username)
+        raise
     if row and matches:
         login_throttle.clear(username)
         return dict(row)

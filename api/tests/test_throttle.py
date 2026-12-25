@@ -54,3 +54,30 @@ def test_parallel_guesses_cannot_get_past_the_limit(api):
             lambda _: request("POST", "/auth/login", {"username": "racer", "password": "wrong"})[0], range(30)))
     assert codes.count(401) == 5
     assert codes.count(429) == 25
+
+
+def test_a_database_outage_does_not_count_as_wrong_passwords(monkeypatch):
+    """Found by stopping the database: the attempt was counted before the check, and a
+    database error left it counted. A few requests during an outage locked the operator
+    out for a minute after the database came back."""
+    import asyncio
+
+    from app import auth, db
+    from app.auth import LoginThrottle
+
+    fresh = LoginThrottle(max_failures=5, window_s=60.0)
+    monkeypatch.setattr(auth, "login_throttle", fresh)
+
+    async def database_is_down():
+        raise OSError("connection refused")
+    monkeypatch.setattr(db, "get_pool", database_is_down)
+
+    async def ten_attempts_during_the_outage():
+        for _ in range(10):
+            try:
+                await auth.check_credentials("operator", "operator123")
+            except OSError:
+                pass
+    asyncio.run(ten_attempts_during_the_outage())
+
+    assert fresh.retry_after("operator", now=__import__("time").monotonic()) == 0
