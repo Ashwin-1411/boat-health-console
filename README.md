@@ -25,6 +25,22 @@ One sensor out of three (shortened; the real answer has all three and the `limit
  "age_s":0.888,"unchanged_for_s":0.0, ...}
 ```
 
+## Starting a fault
+
+The fault buttons on the page call this. Operator only:
+
+```
+curl -s -X POST -u operator:operator123 -H "Content-Type: application/json" \n  -d '{"fault":"frozen","action":"start","sensor":"imu"}' http://localhost:8080/simulator/faults
+```
+
+It answers with every fault that is on: `{"silent":{"gps":false,"battery":false,"imu":false},"frozen":{"gps":false,"battery":false,"imu":true},"link_drop":false}`.
+
+- `fault`: `silent` or `frozen` (both need a `sensor`: `gps`, `battery` or `imu`), or `link_drop` (whole boat, no sensor).
+- `action`: `start` or `stop`. Starting one that is on, or stopping one that is off, succeeds and changes nothing.
+- The `viewer` login gets `403 forbidden`. Faults change what the boat does and raise real alerts, so only an operator may start them. The server checks the role from the database on every request; hiding the buttons for a viewer is only a convenience.
+
+To try the checks without the simulator, `samples/` has 5 batches (one good, one late burst, three bad), each saying what the API must answer: `docker compose exec api python tools/send_sample.py --all`.
+
 ## Results
 
 **Not measured yet.** The table is filled in only from `api/tools/measure.py` run on the machine below (`docker compose exec -T api python tools/measure.py`, about 45 minutes). Nothing here is estimated.
