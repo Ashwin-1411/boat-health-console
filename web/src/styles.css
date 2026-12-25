@@ -35,3 +35,14 @@ button.link { border: none; background: none; padding: 0; text-decoration: under
 .top h1 { flex: 1; }
 .who { display: flex; gap: .4rem; align-items: center; }
 .page { padding: 1rem; max-width: 80rem; margin: 0 auto; display: grid; gap: 1rem; }
+
+.link { font-weight: 600; padding: .1rem .6rem; border-radius: 999px; border: 1px solid; }
+.link-ok { color: var(--live); background: var(--live-bg); }
+.link-bad { color: var(--bad); background: var(--bad-bg); }
+.stage { position: relative; min-height: calc(100vh - 3.5rem); }
+.greyed { filter: grayscale(1); opacity: .35; }
+.cover { position: absolute; inset: 0; z-index: 10; display: grid; place-content: center; text-align: center; gap: .3rem;
+  background: rgba(30, 34, 42, .86); color: #fff; padding: 1rem; }
+.cover p { margin: 0; font-size: 1.1rem; }
+.cover .muted { color: #e5e7eb; }
+.cover-title { font-size: 1.8rem !important; font-weight: 700; display: flex; align-items: center; gap: .6rem; justify-content: center; }

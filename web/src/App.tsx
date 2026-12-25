@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { ApiFailure, call, type User } from "./api.ts";
+import { Cover } from "./components/Cover.tsx";
 import { Login } from "./components/Login.tsx";
+import { displayedAgeS, elapsedMs, isDisconnected } from "./lib/time.ts";
+import { useLive, useNow } from "./useLive.ts";
 
 export function App() {
   const [user, setUser] = useState<User | null | "checking">("checking");
@@ -10,24 +13,46 @@ export function App() {
     call<User>("GET", "/auth/me").then(setUser).catch(() => setUser(null));
   }, []);
 
-  async function logout() {
-    try { await call("POST", "/auth/logout", {}); } catch (e) { if (!(e instanceof ApiFailure)) throw e; }
-    setUser(null);
-  }
-
   if (user === "checking") return <p className="muted center">Loading…</p>;
   if (user === null) return <Login onLoggedIn={setUser} />;
+  return <Console user={user} onLoggedOut={() => setUser(null)} />;
+}
+
+function Console({ user, onLoggedOut }: { user: User; onLoggedOut: () => void }) {
+  const { received, link, attempt } = useLive(true, onLoggedOut);
+  const now = useNow(100);
+
+  // How long since the last snapshot, on this machine's clocks only.
+  const elapsed = received ? elapsedMs(received.perf, received.wall, now.perf, now.wall) : 0;
+  const disconnected = received === null || isDisconnected(elapsed);
+
+  async function logout() {
+    try { await call("POST", "/auth/logout", {}); } catch (e) { if (!(e instanceof ApiFailure)) throw e; }
+    onLoggedOut();
+  }
 
   return (
     <>
       <header className="top">
         <h1>Boat health console</h1>
+        <span className={`link ${disconnected ? "link-bad" : "link-ok"}`}>
+          {disconnected ? "Not connected" : "Connected"}
+        </span>
         <span className="who">{user.username} <span className="tag">{user.role}</span></span>
         <button type="button" onClick={logout}>Sign out</button>
       </header>
-      <main className="page">
-        <p className="muted">Connecting…</p>
-      </main>
+      <div className="stage">
+        <main className={`page ${disconnected ? "greyed" : ""}`} inert={disconnected}>
+          {received && (
+            <p className="muted">
+              {received.snapshot.sensors.length} sensors, snapshot {displayedAgeS(0, elapsed)!.toFixed(1)} s old
+            </p>
+          )}
+        </main>
+        {disconnected && (
+          <Cover everConnected={received !== null} ageS={elapsed / 1000} attempt={link === "open" ? 0 : attempt} />
+        )}
+      </div>
     </>
   );
 }
