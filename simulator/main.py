@@ -2,7 +2,6 @@
 
 import asyncio
 import os
-import time
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -27,9 +26,18 @@ MAX_LAG_S = 5.0
 
 
 def clock_jumped(scheduled: datetime, now_wall: datetime) -> bool:
-    """True if the sensor time has fallen far behind the wall clock, as after the laptop sleeps.
-    A normal late tick is a few milliseconds, and a link drop delays sending, not producing."""
-    return (now_wall - scheduled).total_seconds() > MAX_LAG_S
+    """True if the sensor time and the wall clock are far apart, either way.
+    Behind: the laptop slept. Ahead: the wall clock was stepped back (the API refuses readings
+    from more than 5 s in the future). A normal late tick is a few milliseconds, and a link drop
+    delays sending, not producing."""
+    return abs((now_wall - scheduled).total_seconds()) > MAX_LAG_S
+
+
+def seconds_until(scheduled: datetime, now_wall: datetime) -> float:
+    """How long to wait before this tick is due. Measured on the wall clock, the same clock that
+    recorded_at is stamped from, so the two cannot drift apart (a monotonic clock slowly does,
+    in the Docker VM: about 0.36 s an hour)."""
+    return (scheduled - now_wall).total_seconds()
 
 
 class Producer:
@@ -69,21 +77,21 @@ class Producer:
 
     async def run(self) -> None:
         start_wall = datetime.now(timezone.utc)
-        start_mono = time.monotonic()
         base_tick = 0
         while True:
-            delay = start_mono + base_tick / BASE_HZ - time.monotonic()
-            if delay > 0:
-                await asyncio.sleep(delay)
             # recorded_at is the sensor's clock: start time plus the tick's offset
             when = start_wall + timedelta(seconds=base_tick / BASE_HZ)
             now_wall = datetime.now(timezone.utc)
             if clock_jumped(when, now_wall):
-                # The machine slept (the monotonic clock stops, the wall clock does not).
-                # Start the schedule again from now, or every reading would be old for ever.
+                # The machine slept (behind) or the clock was stepped back (ahead).
+                # Start the schedule again from now, or every reading would be old, or
+                # in the future, for ever.
                 start_wall = now_wall - timedelta(seconds=base_tick / BASE_HZ)
-                start_mono = time.monotonic() - base_tick / BASE_HZ
                 when = now_wall
+            else:
+                delay = seconds_until(when, now_wall)
+                if delay > 0:
+                    await asyncio.sleep(delay)
             self.produce(base_tick, when)
             base_tick += 1
 

@@ -135,3 +135,24 @@ def test_clock_jump_after_sleep_is_noticed():
     assert not clock_jumped(t, t + timedelta(seconds=4.9))
     assert clock_jumped(t, t + timedelta(seconds=5.1))               # the VM slept
     assert not clock_jumped(t, t - timedelta(seconds=3))             # a tick that is early is fine
+    assert clock_jumped(t, t - timedelta(seconds=5.1))               # the wall clock was stepped back
+
+
+def test_sensor_time_follows_the_wall_clock_and_cannot_drift_ahead_of_it():
+    """Found by a 45 minute measurement run: pacing by the monotonic clock let recorded_at run
+    0.36 s an hour ahead of the API's clock. After about 14 hours the API refuses readings from
+    more than 5 s in the future. Pacing is now measured on the wall clock itself."""
+    from datetime import datetime, timedelta, timezone
+    from main import BASE_HZ, clock_jumped, seconds_until
+
+    start = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+    wall = start
+    worst_ahead = 0.0
+    for tick in range(int(BASE_HZ * 3600 * 20)):                      # 20 hours of ticks
+        scheduled = start + timedelta(seconds=tick / BASE_HZ)
+        wait = seconds_until(scheduled, wall)
+        if wait > 0:
+            wall += timedelta(seconds=wait * 1.0001)                  # a sleep that is 0.01 % too long
+        assert not clock_jumped(scheduled, wall)
+        worst_ahead = max(worst_ahead, (scheduled - wall).total_seconds())
+    assert worst_ahead <= 0.0        # sensor time is never ahead of the wall clock when it is stamped

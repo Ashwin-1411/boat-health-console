@@ -180,3 +180,8 @@ Cost: its resolved_at is when the database answered, not when the condition ende
 
 **Delete by `received_at`, one statement, every 10 minutes.**
 A late burst has an old `recorded_at` but was only just received; going by `recorded_at` would delete it at once. Cost: after a long link drop, readings can be kept slightly longer than 24 h of sensor time. A database error is logged and the next run tries again, so a short outage costs one missed clean-up.
+
+## Simulator pacing
+
+**The simulator paces its ticks on the wall clock, not on the monotonic clock.**
+A full measurement run showed received_at - recorded_at falling by about 0.36 s an hour (median -3.3 s after 9 hours): the monotonic clock in the Docker VM and the wall clock slowly drift apart, and recorded_at is stamped from the wall clock. At that rate the API would start refusing readings (more than 5 s in the future) after about 14 hours. Cost: if the wall clock is stepped, ticks bunch up or stretch for that moment; a step of more than 5 s in either direction restarts the schedule.
