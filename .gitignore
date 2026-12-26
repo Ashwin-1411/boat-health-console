@@ -20,3 +20,6 @@ results.json
 .idea/
 .DS_Store
 Thumbs.db
+
+# ...except the measured results that the README quotes
+!docs/results.json

@@ -44,15 +44,20 @@ To try the checks without the simulator, `samples/` has 5 batches (one good, one
 
 ## Results
 
-**Not measured yet.** The table is filled in only from `api/tools/measure.py` run on the machine below (`docker compose exec -T api python tools/measure.py`, about 45 minutes). Nothing here is estimated.
+Measured with `api/tools/measure.py` (`docker compose exec -T api python tools/measure.py`, 45 minutes) on commit `bca08b1`, on the machine below. Raw numbers, every trial and the script's own table: [docs/results.json](docs/results.json). Delays run from the fault being confirmed (the burst: the link being restored) to the alert's `opened_at`, and are rounded **up** to 0.01 s. "Missed" means no alert within the limit plus 10 s (battery frozen: 120 s).
 
 Machine: Lenovo 83HX, AMD Ryzen AI 7 350 (8 cores, 16 threads), 15.8 GB RAM, Windows 11 Home Single Language 10.0.26300, Docker Desktop 29.5.3 (its Linux VM sees 16 CPUs and about 7.6 GB).
 
-| FAULT | SECONDS UNTIL ALERT | MISSED | FALSE ALERTS IN 10 MIN |
+| FAULT | SECONDS UNTIL ALERT (median / max) | MISSED | FALSE ALERTS IN 10 MIN |
 |---|---|---|---|
-| Sensor silent | to be measured | to be measured | to be measured |
-| Value frozen | to be measured | to be measured | to be measured |
-| Burst of old readings | to be measured | to be measured | to be measured |
+| Sensor silent | gps 2.54 / 3.13, imu 1.15 / 1.27, battery 2.74 / 3.23 (20 trials each) | 0 of 60 | 0 |
+| Value frozen | gps 4.71 / 5.23, imu 1.15 / 1.28 (20 each); **battery 81.18 / 88.83 (5 trials)** | 0 of 45 | 0 |
+| Burst of old readings | 0.13 / 0.31 (10 trials, 30 s drop) | 0 of 10 | 0 |
+
+- The false-alert count is one 10-minute run with no faults: 0 alerts of any kind.
+- Several maxima are above the limit they test (silent gps 3.13 s and silent battery 3.23 s against 3 s, silent imu 1.27 s and frozen imu 1.28 s against 1 s, frozen gps 5.23 s against 5 s). The health state is checked every 250 ms and the script polls the API every 0.1 s, so an alert can open up to about a quarter of a second after the limit. This is reported as measured; the limits were not changed.
+- Data: 235.43 bytes per row (whole `readings` table with its indexes, 1,045,061 rows), 22.00 rows per second, and `received_at - recorded_at` of 0.07 s at p50, 0.10 s at p95 and 0.13 s at most (rounded up; 13,200 rows in the quiet 10 minutes).
+- An earlier complete run, on the commit before `bca08b1`, also had 0 missed and 0 false alerts. Its lag figure was wrong (a simulator clock drift, fixed in `bca08b1`), so that run is not used.
 
 ## Which clock each part of the screen uses
 
