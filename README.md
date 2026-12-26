@@ -88,6 +88,10 @@ docker compose --profile test down
 
 Web tests (15) run inside the web image build. Simulator tests (34): `pytest` in `simulator/`.
 
+## AI use
+
+All the code, tests, SQL, Docker files and documents in this repository were written by an AI (Claude, through Claude Code). The owner supplied the specification, directed the work phase by phase, and made the decisions. The AI also ran every check and both measurement runs, at the owner's request. Checks were: automated tests (112 API, 34 simulator, 15 web), a real Chrome run of the page, break-it tests on the running stack, and a fresh clone from GitHub. Mistakes the AI made and later found are listed too. Commits carry no AI trailer, so this section and [docs/ai-usage.md](docs/ai-usage.md) are where it is stated. The file also says what is not recorded: any hand checking by the owner.
+
 ## What was cut
 
 - The Playwright test. The page was checked by hand in a real browser (each fault, both roles, API stopped), not by a test in the repo.
